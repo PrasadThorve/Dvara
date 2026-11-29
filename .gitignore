@@ -216,3 +216,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local AI-assistant instructions and plans (not part of the project)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+docs/ROADMAP.md
+docs/RELEASING.md
