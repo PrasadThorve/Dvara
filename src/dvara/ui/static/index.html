@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dvara</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23257de0'/%3E%3Cpath d='M9 8h7a8 8 0 0 1 0 16H9z' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f6;
+    --surface-1: #ffffff;
+    --surface-2: #f0f0f0;
+    --border: #e3e3e3;
+    --grid: #ececec;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-1-hover: #1b64be;
+    --good: #0aac23;
+    --good-text: #006c10;
+    --critical: #dc3c3d;
+    --critical-text: #c02a2b;
+    --focus: #257de0;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .05);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111;
+      --surface-1: #191919;
+      --surface-2: #222222;
+      --border: #2e2e2e;
+      --grid: #2a2a2a;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-1-hover: #6aabf1;
+      --good: #0aac23;
+      --good-text: #3ccf55;
+      --critical: #dc3c3d;
+      --critical-text: #f07374;
+      --focus: #6aabf1;
+      --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  header h1 span { color: var(--text-secondary); font-weight: 400; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+  .live[data-state="paused"] .dot { background: var(--text-secondary); }
+  .live[data-state="offline"] .dot { background: var(--critical); }
+  button, select {
+    font: inherit; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--text-secondary); }
+
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .card, .panel {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+  }
+  .card { padding: 14px 16px; }
+  .card .label { color: var(--text-secondary); font-size: 13px; }
+  .card .value { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .card .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+
+  .charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-bottom: 12px; }
+  .panel { padding: 14px 16px; min-width: 0; }
+  .panel-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .panel-head h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  .panel-head .hint { color: var(--text-secondary); font-size: 12px; }
+  .panel-head .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 3px 10px; background: transparent; color: var(--text-secondary); }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+  .chart-box { position: relative; height: 240px; }
+  .chart-empty { position: absolute; inset: 0; display: none; place-items: center; color: var(--text-secondary); font-size: 13px; }
+
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .filters label { color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .table-wrap { overflow-x: auto; margin: 0 -16px -14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 16px; border-top: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; border-top: 0; }
+  td.num, th.num { text-align: right; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr:focus-visible { background: var(--surface-2); outline-offset: -2px; }
+  td.model { font-family: var(--mono); font-size: 13px; }
+  td.muted, .muted { color: var(--text-secondary); }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; }
+  .pill svg { width: 14px; height: 14px; flex: none; }
+  .pill.success { color: var(--good-text); }
+  .pill.error { color: var(--critical-text); }
+
+  .empty { padding: 36px 16px; text-align: center; color: var(--text-secondary); }
+  .empty pre { display: inline-block; text-align: left; margin: 12px auto 0; }
+  pre {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 12px; font: 12.5px/1.5 var(--mono); color: var(--text-primary);
+    white-space: pre-wrap; word-break: break-word; margin: 0;
+  }
+
+  dialog {
+    width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px);
+    border: 1px solid var(--border); border-radius: 12px; padding: 0;
+    background: var(--surface-1); color: var(--text-primary);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface-1); }
+  .dlg-head h2 { margin: 0; font-size: 16px; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dlg-head button { margin-left: auto; }
+  .dlg-body { padding: 16px 18px 20px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 16px; }
+  dt { color: var(--text-secondary); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .dlg-body h3 { font-size: 13px; margin: 16px 0 6px; color: var(--text-secondary); font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .charts { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .card .value { font-size: 22px; }
+    .live { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Dvara <span>traces</span></h1>
+    <div class="live" id="live" data-state="live" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="live-text">Connecting…</span>
+      <button id="pause" type="button" aria-pressed="false">Pause</button>
+    </div>
+  </header>
+
+  <section class="cards" aria-label="Summary">
+    <div class="card"><div class="label">Total calls</div><div class="value" id="c-calls">—</div><div class="sub" id="c-calls-sub">&nbsp;</div></div>
+    <div class="card"><div class="label">Total cost</div><div class="value" id="c-cost">—</div><div class="sub" id="c-cost-sub">&nbsp;</div></div>
+    <div class="card"><div class="label">Avg latency</div><div class="value" id="c-latency">—</div><div class="sub">all calls</div></div>
+    <div class="card"><div class="label">Error rate</div><div class="value" id="c-errors">—</div><div class="sub" id="c-errors-sub">&nbsp;</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Cost over time</h2>
+        <span class="hint" id="ts-hint">last 48 hours</span>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Time bucket">
+          <button type="button" data-bucket="hour" aria-pressed="true">Hour</button>
+          <button type="button" data-bucket="day" aria-pressed="false">Day</button>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="ts-chart" role="img" aria-label="Bar chart of cost per time bucket"></canvas>
+        <div class="chart-empty" id="ts-empty">No calls in this period</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Cost by model</h2><span class="hint">all time</span></div>
+      <div class="chart-box">
+        <canvas id="model-chart" role="img" aria-label="Bar chart of total cost per model"></canvas>
+        <div class="chart-empty" id="model-empty">No cost recorded yet</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Traces">
+    <div class="panel-head">
+      <h2>Traces</h2>
+      <span class="spacer"></span>
+      <div class="filters">
+        <label>Model <select id="f-model"><option value="">All models</option></select></label>
+        <label>Status
+          <select id="f-status">
+            <option value="">All</option>
+            <option value="success">Success</option>
+            <option value="error">Error</option>
+          </select>
+        </label>
+        <label>Show
+          <select id="f-limit">
+            <option>50</option><option selected>100</option><option>250</option><option>500</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th><th>Provider</th><th>Model</th>
+            <th class="num">Tokens in</th><th class="num">Tokens out</th>
+            <th class="num">Cost</th><th class="num">Latency</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="table-empty" hidden></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title">
+  <div class="dlg-head">
+    <h2 id="d-title"></h2>
+    <button type="button" id="d-close">Close</button>
+  </div>
+  <div class="dlg-body" id="d-body"></div>
+</dialog>
+
+<script src="/static/chart.umd.min.js"></script>
+<script>
+"use strict";
+
+// ---------- formatting (mirrors the CLI) ----------
+const NONE = "—";
+const fmtCost = v => {
+  if (v == null) return NONE;
+  const a = Math.abs(v);
+  if (a < 0.01) return "$" + v.toFixed(6);
+  if (a < 1) return "$" + v.toFixed(4);
+  return "$" + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+// Short form for chart axes: "$0", "$0.005", "$0.25", "$12".
+const fmtAxisCost = v => v === 0 ? "$0" : "$" + (Math.abs(v) < 0.01 ? Number(v.toPrecision(2)) : Number(v.toFixed(2))).toLocaleString();
+const fmtLatency = ms => ms == null ? NONE : (ms < 1000 ? Math.round(ms).toLocaleString() + " ms" : (ms / 1000).toFixed(1) + " s");
+const fmtInt = v => v == null ? NONE : v.toLocaleString();
+const fmtPct = r => (r * 100).toFixed(1) + "%";
+const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : NONE;
+
+// ---------- tiny DOM helper: text only, never innerHTML ----------
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "dataset") Object.assign(node.dataset, v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) node.append(c instanceof Node ? c : document.createTextNode(c ?? ""));
+  return node;
+}
+const $ = id => document.getElementById(id);
+
+function statusPill(status) {
+  const ok = status === "success";
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "8"); circle.setAttribute("cy", "8"); circle.setAttribute("r", "7");
+  circle.setAttribute("fill", ok ? "var(--good)" : "var(--critical)");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", ok ? "M4.5 8.2l2.3 2.3 4.7-4.8" : "M5.5 5.5l5 5m0-5l-5 5");
+  path.setAttribute("stroke", "#fff"); path.setAttribute("stroke-width", "1.8");
+  path.setAttribute("fill", "none"); path.setAttribute("stroke-linecap", "round");
+  svg.append(circle, path);
+  return el("span", { class: "pill " + (ok ? "success" : "error") }, svg, ok ? "Success" : "Error");
+}
+
+// ---------- theme-aware chart colors ----------
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function themeColors() {
+  return {
+    bar: cssVar("--series-1"), barHover: cssVar("--series-1-hover"),
+    grid: cssVar("--grid"), text: cssVar("--text-secondary"),
+    surface: cssVar("--surface-1"), textPrimary: cssVar("--text-primary"), border: cssVar("--border"),
+  };
+}
+
+function baseOptions(c, horizontal) {
+  const valueAxis = {
+    beginAtZero: true,
+    grid: { color: c.grid, drawTicks: false, lineWidth: 1 },
+    border: { display: false },
+    ticks: { color: c.text, padding: 6, maxTicksLimit: 5, callback: v => fmtAxisCost(v) },
+  };
+  const categoryAxis = {
+    grid: { display: false },
+    border: { color: c.border },
+    ticks: { color: c.text, autoSkip: true, maxRotation: 0, autoSkipPadding: 12 },
+  };
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    indexAxis: horizontal ? "y" : "x",
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: c.surface, titleColor: c.textPrimary, bodyColor: c.textPrimary,
+        borderColor: c.border, borderWidth: 1, padding: 10, displayColors: false,
+      },
+    },
+    scales: horizontal ? { x: valueAxis, y: categoryAxis } : { x: categoryAxis, y: valueAxis },
+  };
+}
+
+function barDataset(c, data) {
+  return {
+    data, backgroundColor: c.bar, hoverBackgroundColor: c.barHover,
+    borderRadius: 4, borderSkipped: "start", maxBarThickness: 24, categoryPercentage: 0.8, barPercentage: 0.9,
+  };
+}
+
+let tsChart, modelChart, tsRows = [], modelRows = [];
+
+function makeCharts() {
+  const c = themeColors();
+  tsChart?.destroy(); modelChart?.destroy();
+
+  const tsOpts = baseOptions(c, false);
+  tsOpts.plugins.tooltip.callbacks = {
+    title: items => {
+      const r = tsRows[items[0].dataIndex];
+      const d = new Date(r.bucket);
+      return state.bucket === "hour"
+        ? d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+        : d.toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+    },
+    label: item => {
+      const r = tsRows[item.dataIndex];
+      return [`Cost: ${fmtCost(r.cost_usd)}`, `Calls: ${fmtInt(r.calls)} (${fmtInt(r.errors)} errors)`, `Avg latency: ${fmtLatency(r.avg_latency_ms)}`];
+    },
+  };
+  tsChart = new Chart($("ts-chart"), { type: "bar", data: { labels: [], datasets: [barDataset(c, [])] }, options: tsOpts });
+
+  const mOpts = baseOptions(c, true);
+  mOpts.interaction = { mode: "nearest", axis: "y", intersect: false };
+  mOpts.scales.y.ticks.font = { family: cssVar("--mono"), size: 11 };
+  mOpts.plugins.tooltip.callbacks = {
+    label: item => {
+      const r = modelRows[item.dataIndex];
+      return [`Cost: ${fmtCost(r.cost_usd)}`, `Calls: ${fmtInt(r.calls)}`, `Tokens: ${fmtInt(r.total_tokens)}`];
+    },
+  };
+  modelChart = new Chart($("model-chart"), { type: "bar", data: { labels: [], datasets: [barDataset(c, [])] }, options: mOpts });
+
+  renderTimeseries(); renderModels();
+}
+
+// ---------- state ----------
+const state = { bucket: "hour", paused: false, traces: [], stats: null, lastOk: null };
+
+async function getJSON(url) {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+function tracesURL() {
+  const p = new URLSearchParams({ limit: $("f-limit").value });
+  if ($("f-model").value) p.set("model", $("f-model").value);
+  if ($("f-status").value) p.set("status", $("f-status").value);
+  return "/api/traces?" + p;
+}
+
+// ---------- renderers ----------
+function renderCards(t) {
+  $("c-calls").textContent = fmtInt(t.calls);
+  $("c-calls-sub").textContent = `${fmtInt(t.total_tokens)} tokens`;
+  $("c-cost").textContent = fmtCost(t.cost_usd);
+  $("c-cost-sub").textContent = t.unknown_cost_calls ? `${fmtInt(t.unknown_cost_calls)} calls with unknown price` : " ";
+  $("c-latency").textContent = fmtLatency(t.avg_latency_ms);
+  $("c-errors").textContent = fmtPct(t.error_rate);
+  $("c-errors-sub").textContent = `${fmtInt(t.errors)} of ${fmtInt(t.calls)} calls`;
+}
+
+function renderTimeseries() {
+  if (!tsChart) return;
+  const hour = state.bucket === "hour";
+  tsChart.data.labels = tsRows.map(r => {
+    const d = new Date(r.bucket);
+    return hour ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+                : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  });
+  tsChart.data.datasets[0].data = tsRows.map(r => r.cost_usd);
+  tsChart.update("none");
+  $("ts-empty").style.display = tsRows.some(r => r.calls > 0) ? "none" : "grid";
+  $("ts-hint").textContent = hour ? "last 48 hours" : "last 30 days";
+}
+
+function renderModels() {
+  if (!modelChart || !state.stats) return;
+  // Top 8 by cost; the rest fold into "Other" so the chart stays readable.
+  const withCost = state.stats.by_model.filter(m => m.cost_usd > 0);
+  const top = withCost.slice(0, 8);
+  const rest = withCost.slice(8);
+  modelRows = top.map(m => ({ label: m.model ?? "(unknown)", cost_usd: m.cost_usd, calls: m.calls, total_tokens: m.total_tokens }));
+  if (rest.length) {
+    modelRows.push({
+      label: `Other (${rest.length})`,
+      cost_usd: rest.reduce((s, m) => s + m.cost_usd, 0),
+      calls: rest.reduce((s, m) => s + m.calls, 0),
+      total_tokens: rest.reduce((s, m) => s + m.total_tokens, 0),
+    });
+  }
+  modelChart.data.labels = modelRows.map(r => r.label);
+  modelChart.data.datasets[0].data = modelRows.map(r => r.cost_usd);
+  modelChart.update("none");
+  $("model-empty").style.display = modelRows.length ? "none" : "grid";
+}
+
+function renderModelFilter() {
+  const select = $("f-model");
+  const current = select.value;
+  const models = state.stats.by_model.map(m => m.model).filter(Boolean).sort();
+  const existing = [...select.options].slice(1).map(o => o.value);
+  if (existing.join("\n") === models.join("\n")) return;
+  select.replaceChildren(el("option", { value: "" }, "All models"), ...models.map(m => el("option", { value: m }, m)));
+  if (current && !models.includes(current)) select.append(el("option", { value: current }, current));
+  select.value = current;
+}
+
+function renderTable() {
+  const rows = state.traces.map(t => {
+    const tr = el("tr", { tabindex: "0", dataset: { id: t.id } },
+      el("td", {}, fmtTime(t.timestamp)),
+      el("td", { class: "muted" }, t.provider ?? NONE),
+      el("td", { class: "model" }, t.model ?? NONE),
+      el("td", { class: "num" }, fmtInt(t.input_tokens)),
+      el("td", { class: "num" }, fmtInt(t.output_tokens)),
+      el("td", { class: "num" }, fmtCost(t.cost_usd)),
+      el("td", { class: "num" }, fmtLatency(t.latency_ms)),
+      el("td", {}, statusPill(t.status)),
+    );
+    tr.setAttribute("aria-label", `${t.model ?? "unknown model"}, ${t.status}, ${fmtTime(t.timestamp)}. Open details`);
+    return tr;
+  });
+  $("rows").replaceChildren(...rows);
+
+  const empty = $("table-empty");
+  const total = state.stats?.totals.calls ?? 0;
+  empty.hidden = rows.length > 0;
+  if (!rows.length) {
+    if (total === 0) {
+      empty.replaceChildren(
+        el("div", {}, "No traces yet. Wrap a client to start recording calls:"),
+        el("pre", {}, 'import dvara, openai\n\nclient = dvara.wrap(openai.OpenAI())\nclient.chat.completions.create(model="gpt-4o-mini", messages=[...])'),
+      );
+    } else {
+      empty.replaceChildren(el("div", {}, "No traces match these filters."));
+    }
+  }
+}
+
+function setLive(stateName, text) {
+  $("live").dataset.state = stateName;
+  $("live-text").textContent = text;
+}
+
+// ---------- detail dialog ----------
+function prettyMaybeJSON(text) {
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+}
+
+function openDetail(trace) {
+  $("d-title").textContent = trace.model ?? "Trace";
+  const fields = [
+    ["Status", statusPill(trace.status)],
+    ["Time", fmtTime(trace.timestamp)],
+    ["Provider", trace.provider ?? NONE],
+    ["Model", trace.model ?? NONE],
+    ["Tokens", `${fmtInt(trace.input_tokens)} in · ${fmtInt(trace.output_tokens)} out · ${fmtInt(trace.total_tokens)} total`],
+    ["Cost", trace.cost_usd == null ? "unknown (no price for this model)" : fmtCost(trace.cost_usd)],
+    ["Latency", fmtLatency(trace.latency_ms)],
+    ["Trace ID", trace.id],
+  ];
+  const dl = el("dl");
+  for (const [k, v] of fields) dl.append(el("dt", {}, k), el("dd", {}, v));
+  const body = [dl];
+
+  if (trace.status === "error") {
+    body.push(el("h3", {}, "Error"), el("pre", {}, `${trace.error_type ?? "Error"}: ${trace.error_message ?? ""}`));
+  }
+  body.push(el("h3", {}, "Metadata"),
+    trace.metadata && Object.keys(trace.metadata).length
+      ? el("pre", {}, JSON.stringify(trace.metadata, null, 2))
+      : el("div", { class: "muted" }, "No metadata"));
+  if (trace.prompt != null || trace.response != null) {
+    if (trace.prompt != null) body.push(el("h3", {}, "Prompt"), el("pre", {}, prettyMaybeJSON(trace.prompt)));
+    if (trace.response != null) body.push(el("h3", {}, "Response"), el("pre", {}, trace.response));
+  } else {
+    body.push(el("h3", {}, "Prompt & response"),
+      el("div", { class: "muted" }, "Not logged. Use dvara.wrap(client, log_content=True) to store them."));
+  }
+  $("d-body").replaceChildren(...body);
+  if (!$("detail").open) $("detail").showModal();
+}
+
+// ---------- data loading ----------
+let inFlight = false;
+async function refresh() {
+  if (inFlight) return;
+  inFlight = true;
+  try {
+    const [stats, ts, traces] = await Promise.all([
+      getJSON("/api/stats"), getJSON("/api/timeseries?bucket=" + state.bucket), getJSON(tracesURL()),
+    ]);
+    state.stats = stats; tsRows = ts; state.traces = traces; state.lastOk = new Date();
+    renderCards(stats.totals); renderModelFilter(); renderTimeseries(); renderModels(); renderTable();
+    if (!state.paused) setLive("live", "Live · updated " + state.lastOk.toLocaleTimeString());
+  } catch (err) {
+    setLive("offline", "Can't reach the dashboard server — retrying");
+  } finally {
+    inFlight = false;
+  }
+}
+
+// ---------- wiring ----------
+$("rows").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-id]");
+  const t = tr && state.traces.find(x => x.id === tr.dataset.id);
+  if (t) openDetail(t);
+});
+$("rows").addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const tr = e.target.closest("tr[data-id]");
+  const t = tr && state.traces.find(x => x.id === tr.dataset.id);
+  if (t) { e.preventDefault(); openDetail(t); }
+});
+$("d-close").addEventListener("click", () => $("detail").close());
+$("detail").addEventListener("click", e => { if (e.target === $("detail")) $("detail").close(); });
+
+for (const id of ["f-model", "f-status", "f-limit"]) $(id).addEventListener("change", refresh);
+
+document.querySelectorAll(".seg button").forEach(btn => btn.addEventListener("click", () => {
+  state.bucket = btn.dataset.bucket;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+  refresh();
+}));
+
+$("pause").addEventListener("click", () => {
+  state.paused = !state.paused;
+  $("pause").textContent = state.paused ? "Resume" : "Pause";
+  $("pause").setAttribute("aria-pressed", String(state.paused));
+  if (state.paused) setLive("paused", "Paused");
+  else refresh();
+});
+
+setInterval(() => { if (!state.paused && !document.hidden) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.paused) refresh(); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", makeCharts);
+
+if (window.Chart) makeCharts();
+refresh();
+</script>
+</body>
+</html>
