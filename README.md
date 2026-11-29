@@ -1,5 +1,7 @@
 # Dvara
 
+[![PyPI](https://img.shields.io/pypi/v/dvara-ai)](https://pypi.org/project/dvara-ai/)
+
 **Tracing, cost tracking and a local dashboard for your LLM calls. One line of code, no server, no account.**
 
 Wrap your OpenAI or Anthropic client with `dvara.wrap(...)` and every call is recorded to a
